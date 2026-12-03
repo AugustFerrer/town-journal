@@ -150,17 +150,34 @@ function applyPalette(option) {
     sessionStorage.setItem("journalPalette", option.name)
     paletteToggle.title = "Colors · " + option.name
     paletteToggle.setAttribute("aria-label", paletteToggle.title)
-    for (const item of palettePicker.children) item.classList.toggle("active", item.textContent === option.name)
+    for (const item of palettePicker.children) item.classList.toggle("active", item.dataset.palette === option.name)
 }
 function showPalette(show) {
-    palettePicker.hidden = !show
+    palettePicker.classList.toggle("open", show)
+    palettePicker.inert = !show
     paletteToggle.setAttribute("aria-expanded", String(show))
 }
 for (const option of palettes) {
-    element("button", palettePicker, option.name).onclick = () => {
+    const choice = element("button", palettePicker)
+    choice.dataset.palette = option.name
+    const swatch = element("span", choice)
+    swatch.className = "swatch"
+    swatch.style.setProperty("--swatch", option.colors ? option.colors[3] : "#debdd6")
+    choice.append(option.name)
+    choice.onclick = () => {
         applyPalette(option)
         showPalette(false)
+        paletteToggle.focus()
     }
 }
-paletteToggle.onclick = () => showPalette(palettePicker.hidden)
+paletteToggle.onclick = () => showPalette(palettePicker.inert)
+document.addEventListener("pointerdown", event => {
+    if (!event.target.closest("#palette-toggle, #palette-picker")) showPalette(false)
+})
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !palettePicker.inert) {
+        showPalette(false)
+        paletteToggle.focus()
+    }
+})
 applyPalette(palettes.find(option => option.name === sessionStorage.getItem("journalPalette")) || palettes[0])

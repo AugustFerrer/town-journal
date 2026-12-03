@@ -1,5 +1,5 @@
 [Unit]
-Description=Isamelia Animal Crossing desktop calendar
+Description=Town Journal desktop widget
 After=graphical-session-pre.target
 PartOf=graphical-session.target
 

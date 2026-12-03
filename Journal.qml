@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtCore
-import Qt5Compat.GraphicalEffects
 import "events.js" as Calendar
 import "residents.js" as Villagers
 import "goals.js" as Goals
@@ -21,7 +20,7 @@ Rectangle {
     readonly property color inset: colors ? colors[1] : theme.card_bg_color || "#30252e"
     readonly property color ink: colors ? colors[2] : theme.window_fg_color || "#f4e0ed"
     readonly property color accent: colors ? colors[3] : theme.accent_bg_color || "#debdd6"
-    readonly property color onAccent: colors ? colors[4] : theme.accent_fg_color || "#51384d"
+    readonly property color coverTone: colors ? colors[4] : theme.accent_fg_color || "#51384d"
     property alias storage: prefs.location
     Settings {
         id: prefs
@@ -64,7 +63,7 @@ Rectangle {
     }
     Timer { interval: 30000; running: true; repeat: true; onTriggered: card.now = new Date() }
     width: Math.min(360, parent.width)
-    height: Math.min(parent.height, body.y + body.contentHeight + 29, progress || monthOpen ? 525 : 430)
+    height: Math.min(parent.height, Math.max(body.y + body.contentHeight + 29, palettePicker.visible ? palettePicker.y + palettePicker.height + 10 : 0), page !== "calendar" || monthOpen ? 525 : 430)
     x: Math.max(0, Math.min(parent.width - width, prefs.savedX < 0 ? parent.width - width - 24 : prefs.savedX))
     y: Math.max(0, Math.min(parent.height - height, prefs.savedY))
     color: paper; radius: 20; border.color: Qt.alpha(accent, 0.44)
@@ -75,29 +74,49 @@ Rectangle {
         Behavior on scale { NumberAnimation { duration: 125; easing.type: Easing.OutCubic } }
         property bool selectedStyle: false
         implicitHeight: 30
-        implicitWidth: Math.max(34, caption.implicitWidth + 20)
-        contentItem: Text { id: caption; text: chip.text; font.family: card.bodyFont; font.pixelSize: 13; color: chip.selectedStyle ? card.onAccent : card.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+        implicitWidth: Math.max(34, contentItem.implicitWidth + 20)
+        contentItem: Text { text: chip.text; font.family: card.bodyFont; font.pixelSize: 13; color: chip.selectedStyle ? card.coverTone : card.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
         background: Rectangle { radius: 14; color: chip.selectedStyle ? card.accent : chip.hovered ? Qt.tint(card.inset, Qt.alpha(card.accent, 0.20)) : card.inset; border.color: Qt.alpha(card.accent, 0.24); Behavior on color { ColorAnimation { duration: 140 } } }
     }
     Rectangle {
         x: 1; y: 1; width: parent.width - 2; height: 89; radius: 19
-        color: card.onAccent
+        color: card.coverTone
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 18; color: parent.color }
-        Image {
-            id: pattern
+        Item {
             x: 8; y: 7; width: parent.width - 16; height: parent.height - 8
-            source: "nook-mask.png"
-            fillMode: Image.Tile
-            sourceSize: Qt.size(780, 439)
-            horizontalAlignment: Image.AlignLeft
-            verticalAlignment: Image.AlignTop
-            visible: false
-        }
-        ColorOverlay {
-            anchors.fill: pattern; source: pattern; color: card.accent; opacity: 0.23
+            clip: true
+            Canvas {
+                id: pattern
+                readonly property int tileWidth: 780
+                readonly property url mask: Qt.resolvedUrl("nook-mask.png")
+                property color tint: card.accent
+                width: parent.width + tileWidth
+                height: parent.height
+                opacity: 0.23
+                Component.onCompleted: loadImage(mask)
+                onImageLoaded: requestPaint()
+                onTintChanged: requestPaint()
+                onPaint: {
+                    if (!isImageLoaded(mask)) return
+                    const context = getContext("2d")
+                    context.clearRect(0, 0, width, height)
+                    context.globalCompositeOperation = "source-over"
+                    for (let offset = 0; offset < width; offset += tileWidth)
+                        context.drawImage(mask, offset, 0, tileWidth, tileWidth * 9 / 16)
+                    context.globalCompositeOperation = "source-in"
+                    context.fillStyle = tint
+                    context.fillRect(0, 0, width, height)
+                }
+                NumberAnimation on x {
+                    from: 0
+                    to: -pattern.tileWidth
+                    duration: 115000
+                    loops: Animation.Infinite
+                }
+            }
         }
         Text { x: 18; y: 15; text: "ANIMAL CROSSING  ·  GAMECUBE"; color: card.accent; font { family: card.bodyFont; pixelSize: 10; letterSpacing: 1; bold: true } }
-        Text { x: 16; y: 34; text: "Isamelia journal"; color: card.accent; font { family: titleFont.status === FontLoader.Ready ? titleFont.name : card.bodyFont; pixelSize: 24 } }
+        Text { x: 16; y: 34; text: "Town Journal"; color: card.accent; font { family: titleFont.status === FontLoader.Ready ? titleFont.name : card.bodyFont; pixelSize: 24 } }
         Text {
             x: 18; y: 65
             text: (card.saveState.characters || []).join(" · ")
@@ -122,7 +141,7 @@ Rectangle {
                 text: "●"
                 selectedStyle: card.paletteOpen
                 Accessible.name: "Colors, " + prefs.palette
-                ToolTip.visible: hovered
+                ToolTip.visible: hovered && !card.paletteOpen
                 ToolTip.text: "Colors · " + prefs.palette
                 onClicked: card.paletteOpen = !card.paletteOpen
             }
@@ -140,33 +159,73 @@ Rectangle {
         Chip { text: "Progress   " + card.completed.length + "/" + card.total; selectedStyle: card.progress; onClicked: card.page = "progress" }
         Chip { text: "Residents"; selectedStyle: card.page === "residents"; onClicked: card.page = "residents" }
     }
-    Row {
-        x: 12; y: 137; spacing: 3
+    MouseArea {
+        anchors.fill: parent
+        z: 2
         visible: card.paletteOpen
-        Repeater {
-            model: Palette.palettes
-            Chip {
-                required property var modelData
-                text: modelData.name
-                selectedStyle: prefs.palette === modelData.name
-                onClicked: {
-                    prefs.palette = modelData.name
-                    prefs.sync()
-                    card.paletteOpen = false
+        onClicked: card.paletteOpen = false
+    }
+    Rectangle {
+        id: palettePicker
+        z: 3
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        y: 45
+        width: 172; height: paletteOptions.implicitHeight + 14
+        radius: 14; color: card.inset; border.color: Qt.alpha(card.accent, 0.42)
+        visible: opacity > 0 || card.paletteOpen
+        enabled: card.paletteOpen
+        opacity: card.paletteOpen ? 1 : 0
+        scale: card.paletteOpen ? 1 : 0.90
+        transformOrigin: Item.TopRight
+        Behavior on opacity { NumberAnimation { duration: 145 } }
+        Behavior on scale { NumberAnimation { duration: 185; easing.type: Easing.OutCubic } }
+
+        Column {
+            id: paletteOptions
+            anchors.fill: parent; anchors.margins: 7
+            spacing: 3
+            Repeater {
+                model: Palette.palettes
+                Chip {
+                    id: option
+                    required property var modelData
+                    width: paletteOptions.width
+                    text: modelData.name
+                    selectedStyle: prefs.palette === modelData.name
+                    contentItem: Row {
+                        leftPadding: 10; spacing: 8
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 12; height: 12; radius: 6
+                            color: option.modelData.colors ? option.modelData.colors[3] : (card.theme.accent_bg_color || "#debdd6")
+                            border.color: option.selectedStyle ? card.coverTone : "transparent"
+                        }
+                        Text {
+                            height: parent.height; verticalAlignment: Text.AlignVCenter
+                            text: option.text; color: option.selectedStyle ? card.coverTone : card.ink
+                            font { family: card.bodyFont; pixelSize: 13 }
+                        }
+                    }
+                    onClicked: {
+                        prefs.palette = modelData.name
+                        prefs.sync()
+                        card.paletteOpen = false
+                    }
                 }
             }
         }
     }
     Text {
         visible: text !== ""
-        x: 17; y: card.paletteOpen ? 174 : 136
+        x: 17; y: 136
         text: card.backupStatus
         width: parent.width - 34; elide: Text.ElideRight
         color: card.accent; font { family: card.bodyFont; pixelSize: 12 }
     }
     Flickable {
         id: body
-        x: 17; y: 143 + (card.paletteOpen ? 38 : 0) + (card.backupStatus ? 20 : 0); width: parent.width - 34; height: parent.height - y - 14
+        x: 17; y: 143 + (card.backupStatus ? 20 : 0); width: parent.width - 34; height: parent.height - y - 14
         contentHeight: card.page === "residents" ? residents.implicitHeight : card.progress ? list.implicitHeight : card.monthOpen ? month.implicitHeight : agenda.implicitHeight
         clip: true; boundsBehavior: Flickable.StopAtBounds
         SequentialAnimation {
@@ -318,7 +377,7 @@ Rectangle {
                                 implicitWidth: 19; implicitHeight: 19; radius: 6
                                 color: parent.checked ? card.accent : card.inset
                                 border.color: card.accent
-                                Text { anchors.centerIn: parent; text: "✓"; visible: parent.parent.checked; color: card.onAccent; font.bold: true }
+                                Text { anchors.centerIn: parent; text: "✓"; visible: parent.parent.checked; color: card.coverTone; font.bold: true }
                             }
                             contentItem: Text {
                                 leftPadding: parent.indicator.width + 10
