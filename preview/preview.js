@@ -112,7 +112,7 @@ render()
 async function refreshCard(){
     let next
     try {
-        const response = await fetch("card-preview.json",{cache:"no-store"})
+        const response = await fetch("../card-preview.json",{cache:"no-store"})
         next = await response.json()
     } catch { next = {error:"Card A unavailable"} }
     if(JSON.stringify(state) !== JSON.stringify(next)){
@@ -181,3 +181,35 @@ document.addEventListener("keydown", event => {
     }
 })
 applyPalette(palettes.find(option => option.name === sessionStorage.getItem("journalPalette")) || palettes[0])
+
+const motionButtons = document.querySelector("#motion-directions")
+const speedPicker = document.querySelector("#motion-speed")
+let motionDirection = directions.find(option => option.name === localStorage.getItem("townJournalDirection")) || directions[0]
+for (const option of directions) {
+    const choice = element("button", motionButtons, option.symbol)
+    choice.dataset.direction = option.name
+    choice.setAttribute("aria-label", "Wallpaper " + option.name.toLowerCase())
+    choice.onclick = () => {
+        motionDirection = option
+        applyMotion()
+    }
+}
+for (const option of speeds) element("option", speedPicker, option.name)
+speedPicker.value = speeds.find(option => option.name === localStorage.getItem("townJournalSpeed"))?.name || "Normal"
+function applyMotion() {
+    const speed = speeds.find(option => option.name === speedPicker.value)
+    const { name, x, y } = motionDirection
+    journal.style.setProperty("--drift-x", x * 780 + "px")
+    journal.style.setProperty("--drift-y", y * 438.75 + "px")
+    journal.style.setProperty("--drift-duration", (x ? 780 : 438.75) / (speed.pixelsPerSecond || 1) + "s")
+    journal.style.setProperty("--drift-state", speed.pixelsPerSecond ? "running" : "paused")
+    for (const choice of motionButtons.children) {
+        const selected = choice.dataset.direction === name
+        choice.classList.toggle("active", selected)
+        choice.setAttribute("aria-pressed", String(selected))
+    }
+    localStorage.setItem("townJournalDirection", name)
+    localStorage.setItem("townJournalSpeed", speed.name)
+}
+speedPicker.onchange = applyMotion
+applyMotion()

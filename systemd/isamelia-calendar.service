@@ -4,7 +4,7 @@ After=graphical-session-pre.target
 PartOf=graphical-session.target
 
 [Service]
-ExecStart=/usr/bin/quickshell -p %h/.local/share/isamelia-calendar/shell.qml
+ExecStart=/usr/bin/quickshell -p %h/.local/share/isamelia-calendar/app/shell.qml
 Restart=on-failure
 RestartSec=5
 

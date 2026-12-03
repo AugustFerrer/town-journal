@@ -8,11 +8,11 @@ import struct
 import tempfile
 import sys
 
-BASE = Path(__file__).resolve().parent
+DATA = Path(__file__).resolve().parent / "shared"
 CARD = Path(os.environ.get("XDG_DATA_HOME", Path.home()/".local/share")) / "Nookery/save/card_a/DobutsunomoriP_MURA.gci"
 BACKUPS = Path.home()/"Documents/Stuff/Backups/Nookery/Isamelia Journal"
-VILLAGERS = json.loads((BASE/"villager-names.json").read_text())
-ORDER = json.loads((BASE/"donation-order.json").read_text())
+VILLAGERS = json.loads((DATA/"villager-names.json").read_text())
+ORDER = json.loads((DATA/"donation-order.json").read_text())
 
 
 def rtc(block, offset):
