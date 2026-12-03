@@ -1,0 +1,4 @@
+card-preview.json
+*.gci
+*.gci.*
+__pycache__/

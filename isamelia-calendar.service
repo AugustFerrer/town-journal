@@ -1,0 +1,12 @@
+[Unit]
+Description=Isamelia Animal Crossing desktop calendar
+After=graphical-session-pre.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/quickshell -p %h/.local/share/isamelia-calendar/shell.qml
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target
