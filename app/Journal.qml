@@ -274,11 +274,12 @@ Rectangle {
                 model: card.entries
                 Rectangle {
                     required property string modelData
-                    width: agenda.width; height: 38
+                    width: agenda.width; height: Math.max(38, reminder.implicitHeight + 16)
                     radius: 12; color: card.inset; border.color: Qt.alpha(card.accent, 0.25)
                     Text {
-                        anchors.fill: parent; anchors.leftMargin: 12
-                        verticalAlignment: Text.AlignVCenter
+                        id: reminder
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+                        verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap
                         text: modelData; color: card.ink; font { family: card.bodyFont; pixelSize: 15 }
                     }
                 }

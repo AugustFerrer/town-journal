@@ -20,6 +20,42 @@ def rtc(block, offset):
     return dt.datetime(year, month, day, hour, minute, sec)
 
 
+# US GameCube mEv_event_save_common IDs and active hours (last hour inclusive).
+# A morning end on the second date is the end of the same visit.
+SPECIAL_EVENTS = {
+    74: ("Wendell", "wallpaper trader", 6, 5),
+    75: ("Crazy Redd", "furniture and art", 18, 17),
+    76: ("Gracie", "fashion visitor", 6, 5),
+    77: ("Katrina", "fortune teller", 21, 20),
+    78: ("Nook’s sale", "shop special", None, 23),
+    79: ("Saharah", "carpet trader", 6, 5),
+}
+
+
+def saved_special_event(block):
+    """Read the same date slots used by Copper's schedule."""
+    info = SPECIAL_EVENTS.get(block[0x20554])
+    if info is None:
+        return None
+    name, activity, start_hour, last_hour = info
+    year = struct.unpack_from(">H", block, 0x21398)[0]
+    announced, begins, ends = struct.unpack_from(">3H", block, 0x2055E)
+    try:
+        announcement_date = dt.date(year, announced >> 8, announced & 255)
+        start = dt.date(year + int(begins < announced), begins >> 8, begins & 255)
+        end = dt.date(start.year + int(ends < begins), ends >> 8, ends & 255)
+    except ValueError:
+        return None
+    if not 0 <= (start - announcement_date).days <= 7 or not 0 <= (end - start).days <= 1:
+        return None
+    if start_hour is None:
+        start_hour = struct.unpack_from(">H", block, 0x20566)[0]
+        if not 0 <= start_hour <= 23:
+            return None
+    return dict(name=name, activity=activity, start=start.isoformat(), end=end.isoformat(),
+                startHour=start_hour, closeHour=(last_hour + 1) % 24)
+
+
 def decode(raw):
     if len(raw) != 467008 or raw[:6] != b"GAFE01":
         raise ValueError("Invalid US town GCI")
@@ -73,7 +109,7 @@ def decode(raw):
                     prices[(sunday + dt.timedelta(days=i)).isoformat()] = price
     except ValueError:
         pass
-    return dict(flags=flags, characters=characters, roster=roster, loan=loan, prices=prices, residents=b[0x18], fossils=counts["Fossil donations"],
+    return dict(flags=flags, specialEvent=saved_special_event(b), characters=characters, roster=roster, loan=loan, prices=prices, residents=b[0x18], fossils=counts["Fossil donations"],
                 saved=rtc(b, 10).date().isoformat(), renovating=bool(shop & 32),
                 town=b[0x9120:0x9128].decode("ascii", "replace").strip())
 

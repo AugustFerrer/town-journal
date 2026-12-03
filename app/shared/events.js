@@ -42,14 +42,37 @@ function events(date) {
     if (month === 11 && weekday === 4 && week === 4) rows.push("Harvest Festival • Look for Franklin around town.")
     if (month === 11 && weekday === 5 && week === 4) rows.push("Sale Day • Browse the grab bags at Nook’s.")
     if (shifted(date, 1).getDate() === 1) rows.push("Raffle day • Bring this month’s tickets to Nook’s upgraded shop.")
-    if (weekday === 6) rows.push("K.K. Slider • Request a song at the station after 8 PM.")
-    if (weekday === 0) rows.push("Joan • Buy turnips before noon.")
+    if (weekday === 6) rows.push("K.K. Slider · Train station, 8 PM–midnight")
+    if (weekday === 0) rows.push("Joan · Turnips, 6 AM–noon")
     return rows
+}
+
+function clockLabel(hour) {
+    if (hour === 0) return "midnight"
+    if (hour === 12) return "noon"
+    return (hour % 12) + (hour < 12 ? " AM" : " PM")
 }
 
 function dailyAgenda(date, state) {
     const rows = events(date).map(event => event.split(" • ")[0])
     const stamp = [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-")
-    if (state.saved === stamp && state.renovating) rows.unshift("Nook’s is closed for renovations")
-    return rows.length ? rows : ["No scheduled events"]
+    const closed = state.saved === stamp && state.renovating
+    if (closed) rows.unshift("Nook’s is closed for renovations")
+
+    const visit = state.specialEvent
+    const visiting = visit && visit.start <= stamp && stamp <= visit.end
+    if (visiting && !(closed && visit.name === "Nook’s sale")) {
+        const hours = stamp === visit.start && stamp === visit.end
+            ? clockLabel(visit.startHour) + "–" + clockLabel(visit.closeHour)
+            : stamp === visit.start
+                ? "from " + clockLabel(visit.startHour)
+                : "until " + clockLabel(visit.closeHour)
+        rows.push(visit.name + " · " + visit.activity + ", " + hours)
+    }
+
+    const weekday = date.getDay()
+    if (weekday === 1 || weekday === 4) rows.push("Dump cleared at 6 AM")
+    if (weekday === 0 || weekday === 3) rows.push("Dump pickup tomorrow · 6 AM")
+    if (!visiting && rows.length === 0) rows.push("Ask Copper at the police station about visitors")
+    return rows
 }
