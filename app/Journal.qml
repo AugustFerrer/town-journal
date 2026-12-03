@@ -24,16 +24,13 @@ Rectangle {
     readonly property color ink: colors ? colors[2] : theme.window_fg_color || "#f4e0ed"
     readonly property color accent: colors ? colors[3] : theme.accent_bg_color || "#debdd6"
     readonly property color coverTone: colors ? colors[4] : theme.accent_fg_color || "#51384d"
-    readonly property var direction: Motion.directions.find(option => option.name === prefs.motionDirection) || Motion.directions[0]
-    readonly property int speedIndex: Math.max(0, Motion.speeds.findIndex(option => option.name === prefs.motionSpeed))
-    readonly property var motionSpeed: Motion.speeds[speedIndex]
+    readonly property var direction: Motion.directions.find(option => option.name === Motion.wallpaper.defaultDirection)
+    readonly property var motionSpeed: Motion.speeds.find(option => option.name === Motion.wallpaper.defaultSpeed)
     property alias storage: prefs.location
     Settings {
         id: prefs
         location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/isamelia-journal.ini"
         property string palette: "System"
-        property string motionDirection: "Left"
-        property string motionSpeed: "Normal"
         property real savedX: -1
         property real savedY: 24
         property string checks: JSON.stringify(Goals.established)
@@ -111,7 +108,7 @@ Rectangle {
             anchors.fill: parent; anchors.margins: 2
             property color tint: card.accent
             property size coverSize: Qt.size(width, height)
-            property size tileSize: Qt.size(780, 439)
+            property size tileSize: Qt.size(Motion.wallpaper.tileSize, Motion.wallpaper.tileSize)
             property point offset: Qt.point(0, 0)
             property var patternMask: wallpaperMask
             fragmentShader: "assets/shaders/wallpaper.frag.qsb"
@@ -304,7 +301,7 @@ Rectangle {
             width: body.width; spacing: 7
             Row {
                 width: month.width
-                TextAction { id: dayViewAction; text: "← Day view"; onClicked: card.monthOpen = false }
+                TextAction { id: dayViewAction; text: "← Back"; onClicked: card.monthOpen = false }
                 Item { width: Math.max(0, parent.width - dayViewAction.width - todayAction.width); height: 1 }
                 TextAction {
                     id: todayAction

@@ -1,3 +1,5 @@
+const wallpaper = { tileSize: 102, defaultDirection: "Up left", defaultSpeed: "Very fast" }
+
 const directions = [
     { name: "Left", symbol: "←", x: -1, y: 0 },
     { name: "Up", symbol: "↑", x: 0, y: -1 },

@@ -41,7 +41,7 @@ function dayView() {
 function monthView() {
     const actions = row()
     actions.classList.add("month-actions")
-    button(actions, "← Day view", () => page = "day").className = "text-action"
+    button(actions, "← Back", () => page = "day").className = "text-action"
     button(actions, "Jump to today", () => { date = new Date(); page = "day" }).className = "text-action"
     const bar=row()
     button(bar,"‹",()=>month.setMonth(month.getMonth()-1))
@@ -191,7 +191,7 @@ applyPalette(palettes.find(option => option.name === sessionStorage.getItem("jou
 
 const motionButtons = document.querySelector("#motion-directions")
 const speedPicker = document.querySelector("#motion-speed")
-let motionDirection = directions.find(option => option.name === localStorage.getItem("townJournalDirection")) || directions[0]
+let motionDirection = directions.find(option => option.name === localStorage.getItem("townJournalDirection")) || directions.find(option => option.name === wallpaper.defaultDirection)
 for (const option of directions) {
     const choice = element("button", motionButtons, option.symbol)
     choice.dataset.direction = option.name
@@ -202,15 +202,15 @@ for (const option of directions) {
     }
 }
 for (const option of speeds) element("option", speedPicker, option.name)
-speedPicker.value = speeds.find(option => option.name === localStorage.getItem("townJournalSpeed"))?.name || "Normal"
+speedPicker.value = speeds.find(option => option.name === localStorage.getItem("townJournalSpeed"))?.name || wallpaper.defaultSpeed
 function applyMotion() {
     const speed = speeds.find(option => option.name === speedPicker.value)
     const { name, x, y } = motionDirection
-    journal.style.setProperty("--drift-x", x * 780 + "px")
-    journal.style.setProperty("--drift-y", y * 439 + "px")
+    journal.style.setProperty("--wallpaper-tile-size", wallpaper.tileSize + "px")
+    journal.style.setProperty("--drift-x", x * wallpaper.tileSize + "px")
+    journal.style.setProperty("--drift-y", y * wallpaper.tileSize + "px")
     const axisSpeed = (speed.pixelsPerSecond || 1) / Math.hypot(x, y)
-    journal.style.setProperty("--drift-duration-x", 780 / axisSpeed + "s")
-    journal.style.setProperty("--drift-duration-y", 439 / axisSpeed + "s")
+    journal.style.setProperty("--drift-duration", wallpaper.tileSize / axisSpeed + "s")
     journal.style.setProperty("--drift-state", speed.pixelsPerSecond ? "running" : "paused")
     for (const choice of motionButtons.children) {
         const selected = choice.dataset.direction === name
