@@ -130,7 +130,7 @@ for (const [id, property, storageKey] of [
     ["body-font-preview", "--body-font", "journalPreviewBodyFont"]
 ]) {
     const picker = document.getElementById(id)
-    picker.value = sessionStorage.getItem(storageKey) || "Cantarell"
+    picker.value = sessionStorage.getItem(storageKey) || (id === "font-preview" ? "Bree Serif" : "Cantarell")
     const apply = () => {
         journal.style.setProperty(property, picker.value)
         sessionStorage.setItem(storageKey, picker.value)
@@ -138,3 +138,29 @@ for (const [id, property, storageKey] of [
     picker.addEventListener("change", apply)
     apply()
 }
+
+const paletteToggle = document.querySelector("#palette-toggle")
+const palettePicker = document.querySelector("#palette-picker")
+const paletteVariables = ["--paper", "--inset", "--ink", "--accent", "--cover"]
+function applyPalette(option) {
+    paletteVariables.forEach((variable, index) => {
+        if (option.colors) journal.style.setProperty(variable, option.colors[index])
+        else journal.style.removeProperty(variable)
+    })
+    sessionStorage.setItem("journalPalette", option.name)
+    paletteToggle.title = "Colors · " + option.name
+    paletteToggle.setAttribute("aria-label", paletteToggle.title)
+    for (const item of palettePicker.children) item.classList.toggle("active", item.textContent === option.name)
+}
+function showPalette(show) {
+    palettePicker.hidden = !show
+    paletteToggle.setAttribute("aria-expanded", String(show))
+}
+for (const option of palettes) {
+    element("button", palettePicker, option.name).onclick = () => {
+        applyPalette(option)
+        showPalette(false)
+    }
+}
+paletteToggle.onclick = () => showPalette(palettePicker.hidden)
+applyPalette(palettes.find(option => option.name === sessionStorage.getItem("journalPalette")) || palettes[0])

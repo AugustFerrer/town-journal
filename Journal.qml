@@ -5,19 +5,28 @@ import Qt5Compat.GraphicalEffects
 import "events.js" as Calendar
 import "residents.js" as Villagers
 import "goals.js" as Goals
+import "palettes.js" as Palette
 
 Rectangle {
     id: card
     property var theme: ({})
-    readonly property color paper: theme.window_bg_color || "#1f171d"
-    readonly property color inset: theme.card_bg_color || "#30252e"
-    readonly property color ink: theme.window_fg_color || "#f4e0ed"
-    readonly property color accent: theme.accent_bg_color || "#debdd6"
-    readonly property color onAccent: theme.accent_fg_color || "#51384d"
+    readonly property var colors: (Palette.palettes.find(option => option.name === prefs.palette) || Palette.palettes[0]).colors
+    readonly property string bodyFont: "Cantarell"
+    property bool paletteOpen: false
+    FontLoader {
+        id: titleFont
+        source: "preview-fonts/breeserif/BreeSerif-Regular.ttf"
+    }
+    readonly property color paper: colors ? colors[0] : theme.window_bg_color || "#1f171d"
+    readonly property color inset: colors ? colors[1] : theme.card_bg_color || "#30252e"
+    readonly property color ink: colors ? colors[2] : theme.window_fg_color || "#f4e0ed"
+    readonly property color accent: colors ? colors[3] : theme.accent_bg_color || "#debdd6"
+    readonly property color onAccent: colors ? colors[4] : theme.accent_fg_color || "#51384d"
     property alias storage: prefs.location
     Settings {
         id: prefs
         location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/isamelia-journal.ini"
+        property string palette: "System"
         property real savedX: -1
         property real savedY: 24
         property string checks: JSON.stringify(Goals.established)
@@ -55,7 +64,7 @@ Rectangle {
     }
     Timer { interval: 30000; running: true; repeat: true; onTriggered: card.now = new Date() }
     width: Math.min(360, parent.width)
-    height: Math.min(parent.height, 172 + body.contentHeight + (backupStatus ? 20 : 0), progress || monthOpen ? 525 : 430)
+    height: Math.min(parent.height, body.y + body.contentHeight + 29, progress || monthOpen ? 525 : 430)
     x: Math.max(0, Math.min(parent.width - width, prefs.savedX < 0 ? parent.width - width - 24 : prefs.savedX))
     y: Math.max(0, Math.min(parent.height - height, prefs.savedY))
     color: paper; radius: 20; border.color: Qt.alpha(accent, 0.44)
@@ -67,7 +76,7 @@ Rectangle {
         property bool selectedStyle: false
         implicitHeight: 30
         implicitWidth: Math.max(34, caption.implicitWidth + 20)
-        contentItem: Text { id: caption; text: chip.text; font.family: "Cantarell"; font.pixelSize: 13; color: chip.selectedStyle ? card.onAccent : card.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+        contentItem: Text { id: caption; text: chip.text; font.family: card.bodyFont; font.pixelSize: 13; color: chip.selectedStyle ? card.onAccent : card.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
         background: Rectangle { radius: 14; color: chip.selectedStyle ? card.accent : chip.hovered ? Qt.tint(card.inset, Qt.alpha(card.accent, 0.20)) : card.inset; border.color: Qt.alpha(card.accent, 0.24); Behavior on color { ColorAnimation { duration: 140 } } }
     }
     Rectangle {
@@ -87,12 +96,12 @@ Rectangle {
         ColorOverlay {
             anchors.fill: pattern; source: pattern; color: card.accent; opacity: 0.23
         }
-        Text { x: 18; y: 15; text: "ANIMAL CROSSING  ·  GAMECUBE"; color: card.accent; font { pixelSize: 10; letterSpacing: 1; bold: true } }
-        Text { x: 16; y: 34; text: "Isamelia journal"; color: card.accent; font { family: "Cantarell"; pixelSize: 24; bold: true } }
+        Text { x: 18; y: 15; text: "ANIMAL CROSSING  ·  GAMECUBE"; color: card.accent; font { family: card.bodyFont; pixelSize: 10; letterSpacing: 1; bold: true } }
+        Text { x: 16; y: 34; text: "Isamelia journal"; color: card.accent; font { family: titleFont.status === FontLoader.Ready ? titleFont.name : card.bodyFont; pixelSize: 24 } }
         Text {
             x: 18; y: 65
             text: (card.saveState.characters || []).join(" · ")
-            color: card.accent; font { family: "Cantarell"; pixelSize: 13; bold: true }
+            color: card.accent; font { family: card.bodyFont; pixelSize: 13; bold: true }
         }
         MouseArea {
             anchors.fill: parent
@@ -104,12 +113,24 @@ Rectangle {
             }
             onReleased: prefs.sync()
         }
-        Chip {
+        Row {
             anchors.top: parent.top; anchors.right: parent.right
             anchors.topMargin: 9; anchors.rightMargin: 10
-            text: card.backingUp ? "Saving…" : "Backup"
-            enabled: !card.backingUp
-            onClicked: card.backupRequested()
+            spacing: 5
+            Chip {
+                width: 31
+                text: "●"
+                selectedStyle: card.paletteOpen
+                Accessible.name: "Colors, " + prefs.palette
+                ToolTip.visible: hovered
+                ToolTip.text: "Colors · " + prefs.palette
+                onClicked: card.paletteOpen = !card.paletteOpen
+            }
+            Chip {
+                text: card.backingUp ? "Saving…" : "Backup"
+                enabled: !card.backingUp
+                onClicked: card.backupRequested()
+            }
         }
     }
     Row {
@@ -119,16 +140,33 @@ Rectangle {
         Chip { text: "Progress   " + card.completed.length + "/" + card.total; selectedStyle: card.progress; onClicked: card.page = "progress" }
         Chip { text: "Residents"; selectedStyle: card.page === "residents"; onClicked: card.page = "residents" }
     }
+    Row {
+        x: 12; y: 137; spacing: 3
+        visible: card.paletteOpen
+        Repeater {
+            model: Palette.palettes
+            Chip {
+                required property var modelData
+                text: modelData.name
+                selectedStyle: prefs.palette === modelData.name
+                onClicked: {
+                    prefs.palette = modelData.name
+                    prefs.sync()
+                    card.paletteOpen = false
+                }
+            }
+        }
+    }
     Text {
         visible: text !== ""
-        x: 17; y: 136
+        x: 17; y: card.paletteOpen ? 174 : 136
         text: card.backupStatus
         width: parent.width - 34; elide: Text.ElideRight
-        color: card.accent; font { family: "Cantarell"; pixelSize: 12 }
+        color: card.accent; font { family: card.bodyFont; pixelSize: 12 }
     }
     Flickable {
         id: body
-        x: 17; y: card.backupStatus ? 163 : 143; width: parent.width - 34; height: parent.height - y - 14
+        x: 17; y: 143 + (card.paletteOpen ? 38 : 0) + (card.backupStatus ? 20 : 0); width: parent.width - 34; height: parent.height - y - 14
         contentHeight: card.page === "residents" ? residents.implicitHeight : card.progress ? list.implicitHeight : card.monthOpen ? month.implicitHeight : agenda.implicitHeight
         clip: true; boundsBehavior: Flickable.StopAtBounds
         SequentialAnimation {
@@ -150,7 +188,7 @@ Rectangle {
                     Text {
                         anchors.fill: parent; anchors.leftMargin: 12
                         verticalAlignment: Text.AlignVCenter
-                        text: modelData; color: card.ink; font { family: "Cantarell"; pixelSize: 15 }
+                        text: modelData; color: card.ink; font { family: card.bodyFont; pixelSize: 15 }
                     }
                 }
             }
@@ -176,7 +214,7 @@ Rectangle {
                 Text {
                     width: month.width - 80; height: 30
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                    text: Qt.formatDate(card.monthStart, "MMMM yyyy"); color: card.ink; font.pixelSize: 19
+                    text: Qt.formatDate(card.monthStart, "MMMM yyyy"); color: card.ink; font.family: card.bodyFont; font.pixelSize: 19
                 }
                 Chip { text: "›"; Accessible.name: "Next month"; onClicked: card.changeMonth(1) }
             }
@@ -215,7 +253,7 @@ Rectangle {
             width: body.width; spacing: 6
             Text {
                 text: card.saveState.saved ? "Town villagers · " + (card.saveState.roster || []).length : "Card A unavailable"
-                color: card.accent; font { family: "Cantarell"; pixelSize: 15; bold: true }
+                color: card.accent; font { family: card.bodyFont; pixelSize: 15; bold: true }
             }
             Repeater {
                 model: card.saveState.roster || []
@@ -228,13 +266,13 @@ Rectangle {
                         x: 10; y: 7; width: parent.width - 20; spacing: 2
                         Text {
                             text: modelData.name + (modelData.acre ? "   ·   " + modelData.acre : "")
-                            color: card.accent; font { family: "Cantarell"; pixelSize: 14; bold: true }
+                            color: card.accent; font { family: card.bodyFont; pixelSize: 14; bold: true }
                         }
                         Text {
                             visible: text !== ""
                             text: parent.parent.detail
                             width: parent.width; wrapMode: Text.WordWrap
-                            color: card.ink; font { family: "Cantarell"; pixelSize: 13 }
+                            color: card.ink; font { family: card.bodyFont; pixelSize: 13 }
                         }
                     }
                 }
@@ -242,7 +280,7 @@ Rectangle {
         }
         Column {
             id: list
-            Text { text: card.saveState.saved ? "Card A · " + card.saveState.town + " · saved " + card.saveState.saved : "Card A unavailable"; color: card.accent; font.pixelSize: 12 }
+            Text { text: card.saveState.saved ? "Card A · " + card.saveState.town + " · saved " + card.saveState.saved : "Card A unavailable"; color: card.accent; font.family: card.bodyFont; font.pixelSize: 12 }
             visible: card.progress; width: parent.width - 10; spacing: 8
             Rectangle {
                 width: parent.width; height: 5; radius: 3; color: card.inset
@@ -285,7 +323,7 @@ Rectangle {
                             contentItem: Text {
                                 leftPadding: parent.indicator.width + 10
                                 text: parent.text; color: parent.checked ? card.accent : card.ink
-                                wrapMode: Text.WordWrap; verticalAlignment: Text.AlignVCenter; font.pixelSize: 14
+                                wrapMode: Text.WordWrap; verticalAlignment: Text.AlignVCenter; font.family: card.bodyFont; font.pixelSize: 14
                             }
                         }
                     }

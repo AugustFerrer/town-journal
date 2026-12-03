@@ -5,7 +5,11 @@
 @font-face{font-family:"Bree Serif";src:url(preview-fonts/breeserif/BreeSerif-Regular.ttf)}
 @font-face{font-family:"Lilita One";src:url(preview-fonts/lilitaone/LilitaOne-Regular.ttf)}
 @font-face{font-family:Nunito;src:url(preview-fonts/nunito/Nunito.ttf);font-weight:200 1000}
-header button{position:absolute;top:9px;right:10px}
+header .actions{position:absolute;top:9px;right:10px;display:flex;gap:5px}
+header small{display:block;font-size:9px;white-space:nowrap}
+.palette-picker{display:flex;gap:3px;padding:0 12px 8px}
+.palette-picker button{padding-inline:8px}
+.palette-picker[hidden]{display:none}
 .font-picker{width:min(360px,100%);margin:14px auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .font-picker label{display:grid;gap:4px;padding:0}.font-picker select{width:100%;font:inherit;color:inherit;background:var(--inset);border:1px solid #766471;border-radius:8px;padding:4px 8px}
 .resident strong{color:var(--accent)}
@@ -13,9 +17,9 @@ header button{position:absolute;top:9px;right:10px}
 :root{--paper:#1f171d;--ink:#f4e0ed;--inset:#261d24;--accent:#debdd6;--cover:#51384d;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;padding:clamp(12px,6vw,60px) 10px;background:#302a30;color:var(--ink);font:14px Cantarell,system-ui}main{font-family:var(--body-font,Cantarell),system-ui;margin:auto;width:min(360px,100%);background:var(--paper);border:1px solid #766471;border-radius:20px;overflow:hidden}header{height:89px;background:var(--cover);position:relative;padding:13px 16px;isolation:isolate}header:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--accent);opacity:.23;mask:url(nook-mask.png) left top/780px auto repeat}small{font-size:10px;letter-spacing:1px;font-weight:700}h1{font: 24px var(--title-font,Cantarell),system-ui;margin:7px 0;color:var(--accent)}nav,.row{display:flex;gap:6px}nav{padding:11px 12px;gap:4px}nav button{padding-inline:8px}button{background:var(--inset);color:var(--ink);border:1px solid #665660;border-radius:14px;padding:5px 11px;min-height:30px;cursor:pointer;transition:transform .12s}button:hover{transform:scale(1.025)}button.active{background:var(--accent);color:var(--cover)}section{padding:0 16px 18px;max-height:390px;overflow:auto}h2{font: bold 17px var(--body-font,Cantarell),system-ui;margin:0;text-align:center;align-self:center}button{font-family:inherit}header{padding-top:10px}h1{margin:4px 0}#character{color:var(--accent)}.open-month{margin-bottom:10px}.resident{padding:7px 10px;margin:6px 0;border-radius:8px;background:var(--inset)}.event{padding:10px 12px;border:1px solid #65545f;border-radius:12px;background:var(--inset);margin-bottom:10px}.event strong{color:var(--accent);font-size:16px}.event p{margin:3px 0}.wide{flex:1}.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:8px 0;text-align:center}.grid button{padding:4px}summary{cursor:pointer;padding:7px;text-align:center;border-radius:15px;background:var(--inset);margin:7px 0}label{display:flex;gap:8px;padding:4px;align-items:center}progress,input{accent-color:var(--accent)}progress{width:100%}
 </style>
-<main><header><small>ANIMAL CROSSING · GAMECUBE</small><h1>Isamelia journal</h1><span id="character"></span><button disabled title="Available in the desktop widget">Backup</button></header><nav><button id="calendar">Calendar</button><button id="progressTab">Progress</button><button id="residentsTab">Residents</button></nav><section></section></main>
+<main><header><small>ANIMAL CROSSING · GAMECUBE</small><h1>Isamelia journal</h1><span id="character"></span><div class="actions"><button id="palette-toggle" aria-expanded="false" aria-controls="palette-picker" aria-label="Colors">●</button><button disabled title="Available in the desktop widget">Backup</button></div></header><nav><button id="calendar">Calendar</button><button id="progressTab">Progress</button><button id="residentsTab">Residents</button></nav><div class="palette-picker" id="palette-picker" hidden></div><section></section></main>
 <div class="font-picker">
   <label>Title font<select id="font-preview"><option>Cantarell</option><option>Bree Serif</option><option>Lilita One</option><option>Nunito</option></select></label>
   <label>Body font<select id="body-font-preview"><option>Cantarell</option><option>Nunito</option><option>Quicksand</option><option>DM Sans</option></select></label>
 </div>
-<script src="events.js?v=reminders2"></script><script src="goals.js?v=card1"></script><script src="residents.js"></script><script src="preview.js?v=font-pair"></script></html>
+<script src="events.js?v=reminders2"></script><script src="goals.js?v=card1"></script><script src="residents.js"></script><script src="palettes.js"></script><script src="preview.js?v=palettes"></script></html>
