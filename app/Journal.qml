@@ -13,6 +13,8 @@ Rectangle {
     readonly property var colors: (Palette.palettes.find(option => option.name === prefs.palette) || Palette.palettes[0]).colors
     readonly property string bodyFont: "Cantarell"
     property bool paletteOpen: false
+    property bool showCompleted: false
+    readonly property string townName: saveState.town || ""
     FontLoader {
         id: titleFont
         source: "assets/fonts/breeserif/BreeSerif-Regular.ttf"
@@ -84,68 +86,75 @@ Rectangle {
         contentItem: Text { text: chip.text; font.family: card.bodyFont; font.pixelSize: 13; color: chip.selectedStyle ? card.coverTone : card.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
         background: Rectangle { radius: 14; color: chip.selectedStyle ? card.accent : chip.hovered ? Qt.tint(card.inset, Qt.alpha(card.accent, 0.20)) : card.inset; border.color: Qt.alpha(card.accent, 0.24); Behavior on color { ColorAnimation { duration: 140 } } }
     }
+    component TextAction: Chip {
+        id: action
+        background: Item {}
+        contentItem: Text {
+            text: action.text
+            color: card.accent
+            font { family: card.bodyFont; pixelSize: 13; bold: true; underline: action.hovered }
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+    }
     Rectangle {
         x: 1; y: 1; width: parent.width - 2; height: 89; radius: 19
         color: card.coverTone
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 18; color: parent.color }
-        Item {
-            x: 8; y: 7; width: parent.width - 16; height: parent.height - 8
-            clip: true
-            Canvas {
-                id: pattern
-                readonly property int tileWidth: 780
-                readonly property int tileHeight: 439
-                readonly property url mask: Qt.resolvedUrl("assets/nook-mask.png")
-                property real offsetX: 0
-                property real offsetY: 0
-                x: -offsetX
-                y: -offsetY
-                property color tint: card.accent
-                width: parent.width + tileWidth
-                height: parent.height + tileHeight
-                opacity: 0.23
-                Component.onCompleted: loadImage(mask)
-                onImageLoaded: requestPaint()
-                onTintChanged: requestPaint()
-                onPaint: {
-                    if (!isImageLoaded(mask)) return
-                    const context = getContext("2d")
-                    context.reset()
-                    context.clearRect(0, 0, width, height)
-                    // Keep the mask alpha and replace only RGB on palette changes.
-                    // Each frame moves the finished tiles without repainting them.
-                    context.drawImage(mask, 0, 0, tileWidth, tileHeight)
-                    const tilePixels = context.getImageData(0, 0, tileWidth, tileHeight)
-                    const pixels = tilePixels.data
-                    const red = Math.round(tint.r * 255)
-                    const green = Math.round(tint.g * 255)
-                    const blue = Math.round(tint.b * 255)
-                    for (let channel = 0; channel < pixels.length; channel += 4) {
-                        pixels[channel] = red
-                        pixels[channel + 1] = green
-                        pixels[channel + 2] = blue
-                    }
-                    for (let row = 0; row < height; row += tileHeight)
-                        for (let column = 0; column < width; column += tileWidth)
-                            context.putImageData(tilePixels, column, row)
-                }
-                FrameAnimation {
-                    running: card.motionSpeed.pixelsPerSecond > 0
-                    onTriggered: {
-                        const axisCount = Math.hypot(card.direction.x, card.direction.y)
-                        const distance = Math.min(frameTime, 0.1) * card.motionSpeed.pixelsPerSecond / axisCount
-                        pattern.offsetX = (pattern.offsetX - card.direction.x * distance + pattern.tileWidth) % pattern.tileWidth
-                        pattern.offsetY = (pattern.offsetY - card.direction.y * distance + pattern.tileHeight) % pattern.tileHeight
-                    }
+        Image {
+            id: wallpaperMask
+            source: "assets/nook-mask.png"
+            visible: false
+        }
+        ShaderEffect {
+            id: pattern
+            anchors.fill: parent; anchors.margins: 2
+            property color tint: card.accent
+            property size coverSize: Qt.size(width, height)
+            property size tileSize: Qt.size(780, 439)
+            property point offset: Qt.point(0, 0)
+            property var patternMask: wallpaperMask
+            fragmentShader: "assets/shaders/wallpaper.frag.qsb"
+
+            FrameAnimation {
+                running: card.motionSpeed.pixelsPerSecond > 0
+                onTriggered: {
+                    const axes = Math.hypot(card.direction.x, card.direction.y)
+                    const distance = Math.min(frameTime, 0.1) * card.motionSpeed.pixelsPerSecond / axes
+                    pattern.offset = Qt.point(
+                        (pattern.offset.x - card.direction.x * distance + pattern.tileSize.width) % pattern.tileSize.width,
+                        (pattern.offset.y - card.direction.y * distance + pattern.tileSize.height) % pattern.tileSize.height
+                    )
                 }
             }
         }
-        Text { x: 18; y: 15; text: "ANIMAL CROSSING  ·  GAMECUBE"; color: card.accent; font { family: card.bodyFont; pixelSize: 10; letterSpacing: 1; bold: true } }
-        Text { x: 16; y: 34; text: "Town Journal"; color: card.accent; font { family: titleFont.status === FontLoader.Ready ? titleFont.name : card.bodyFont; pixelSize: 24 } }
         Text {
-            x: 18; y: 65
+            x: 16; y: 11
+            text: "ANIMAL CROSSING · GAMECUBE"
+            color: card.accent
+            font { family: card.bodyFont; pixelSize: 9; letterSpacing: 1; bold: true }
+        }
+        Text {
+            x: 16; y: 27; width: parent.width - 32
+            text: card.townName || "Town Journal"
+            elide: Text.ElideRight
+            color: card.accent
+            font { family: titleFont.status === FontLoader.Ready ? titleFont.name : card.bodyFont; pixelSize: 29 }
+        }
+        Text {
+            x: 17; y: 66
+            visible: card.townName.length > 0
+            text: "Town Journal"
+            color: card.accent
+            font { family: card.bodyFont; pixelSize: 12; letterSpacing: 0.6 }
+        }
+        Text {
+            anchors.right: parent.right; anchors.rightMargin: 13
+            y: 66; width: parent.width / 2
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
             text: (card.saveState.characters || []).join(" · ")
-            color: card.accent; font { family: card.bodyFont; pixelSize: 13; bold: true }
+            color: card.accent; font { family: card.bodyFont; pixelSize: 12 }
         }
         MouseArea {
             anchors.fill: parent
@@ -294,6 +303,16 @@ Rectangle {
             visible: card.page === "calendar" && card.monthOpen
             width: body.width; spacing: 7
             Row {
+                width: month.width
+                TextAction { id: dayViewAction; text: "← Day view"; onClicked: card.monthOpen = false }
+                Item { width: Math.max(0, parent.width - dayViewAction.width - todayAction.width); height: 1 }
+                TextAction {
+                    id: todayAction
+                    text: "Jump to today"
+                    onClicked: { card.browsing = null; card.monthOpen = false }
+                }
+            }
+            Row {
                 spacing: 6
                 Chip { text: "‹"; Accessible.name: "Previous month"; onClicked: card.changeMonth(-1) }
                 Text {
@@ -325,11 +344,6 @@ Rectangle {
                         }
                     }
                 }
-            }
-            Row {
-                spacing: 6
-                Chip { text: "Today"; onClicked: { card.browsing = null; card.monthOpen = false } }
-                Chip { text: "Back"; onClicked: card.monthOpen = false }
             }
         }
         Column {
@@ -371,16 +385,25 @@ Rectangle {
                 width: parent.width; height: 5; radius: 3; color: card.inset
                 Rectangle { width: parent.width * card.completed.length / card.total; height: parent.height; radius: 3; color: card.accent; Behavior on width { NumberAnimation { duration: 180 } } }
             }
+            TextAction {
+                visible: Goals.groups.some(group => group[1].every(row => card.completed.includes(row[0])))
+                text: card.showCompleted ? "Hide completed sections" : "Show completed sections"
+                onClicked: card.showCompleted = !card.showCompleted
+            }
             Repeater {
                 model: Goals.groups
                 Column {
                     required property var modelData
                     id: section
                     width: list.width
-                    property bool expanded: modelData[0] === "Settle in"
+                    readonly property int doneCount: modelData[1].filter(row => card.completed.includes(row[0])).length
+                    readonly property bool complete: doneCount === modelData[1].length
+                    visible: !complete || card.showCompleted
+                    property bool expanded: modelData[0] === "Settle in" && !complete
+                    onCompleteChanged: { if (complete) expanded = false }
                     Chip {
                         width: section.width
-                        text: section.modelData[0] + "    " + section.modelData[1].filter(row => card.completed.includes(row[0])).length + "/" + section.modelData[1].length + (section.expanded ? "   ▾" : "   ▸")
+                        text: section.modelData[0] + "    " + section.doneCount + "/" + section.modelData[1].length + (section.expanded ? "   ▾" : "   ▸")
                         onClicked: section.expanded = !section.expanded
                     }
                     Repeater {

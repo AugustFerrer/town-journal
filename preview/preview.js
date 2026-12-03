@@ -6,6 +6,8 @@ function mergeChecks(){
     checked = new Set([...Array.from(manual).filter(id=>!(id in flags)), ...Object.keys(flags).filter(id=>flags[id])])
 }
 const expanded = new Set(["Settle in"])
+let showCompleted = false
+const groupComplete = items => items.every(([id]) => checked.has(id))
 let date = new Date(), month, page = "day"
 function element(tag, parent, text = "") {
     const node = document.createElement(tag)
@@ -37,6 +39,10 @@ function dayView() {
     button(bar,"→",()=>date=shifted(date,1))
 }
 function monthView() {
+    const actions = row()
+    actions.classList.add("month-actions")
+    button(actions, "← Day view", () => page = "day").className = "text-action"
+    button(actions, "Jump to today", () => { date = new Date(); page = "day" }).className = "text-action"
     const bar=row()
     button(bar,"‹",()=>month.setMonth(month.getMonth()-1))
     element("strong",bar,month.toLocaleDateString("en-US",{month:"long",year:"numeric"})).style="flex:1;text-align:center;align-self:center"
@@ -49,9 +55,6 @@ function monthView() {
         const candidate=shifted(month,d-1)
         button(grid,d,()=>{date=candidate;page="day"}).classList.toggle("active",candidate.toDateString()===date.toDateString())
     }
-    const footer=row()
-    button(footer,"Today",()=>{date=new Date();page="day"})
-    button(footer,"Back",()=>page="day")
 }
 const total=groups.reduce((sum,[,items])=>sum+items.length,0)
 function updateCount() { progressTab.textContent="Progress   "+checked.size+"/"+total }
@@ -59,7 +62,12 @@ function goalsView() {
     element("small",content,state.saved ? "Card A · "+state.town+" · saved "+state.saved : "Card A unavailable")
     const meter=element("progress",content)
     meter.max=total; meter.value=checked.size
+    if (groups.some(([, items]) => groupComplete(items))) {
+        button(content, showCompleted ? "Hide completed sections" : "Show completed sections",
+            () => showCompleted = !showCompleted).className = "text-action"
+    }
     for(const [name,items] of groups){
+        if (groupComplete(items) && !showCompleted) continue
         const group=element("details",content)
         group.open=expanded.has(name)
         group.ontoggle=()=>group.open?expanded.add(name):expanded.delete(name)
@@ -76,7 +84,14 @@ function goalsView() {
                 input.checked?manual.add(id):manual.delete(id)
                 mergeChecks()
                 sessionStorage.setItem("previewChecks",JSON.stringify([...manual]))
-                meter.value=checked.size;count();updateCount()
+                if (groupComplete(items)) {
+                    expanded.delete(name)
+                    const scroll = content.scrollTop
+                    render()
+                    content.scrollTop = scroll
+                } else {
+                    meter.value=checked.size;count();updateCount()
+                }
             }
         }
     }
@@ -97,6 +112,8 @@ function render(){
     calendar.classList.toggle("active",page==="day" || page==="month")
     progressTab.classList.toggle("active",page==="progress")
     residentsTab.classList.toggle("active",page==="residents")
+    document.querySelector("#town-name").textContent = state.town || "Town Journal"
+    document.querySelector("#town-subtitle").hidden = !state.town
     character.textContent=(state.characters || []).join(" · ")
     updateCount()
     if(page==="progress") goalsView()
@@ -116,8 +133,12 @@ async function refreshCard(){
         next = await response.json()
     } catch { next = {error:"Card A unavailable"} }
     if(JSON.stringify(state) !== JSON.stringify(next)){
+        const formerlyComplete = new Set(groups.filter(([, items]) => groupComplete(items)).map(([name]) => name))
         state=next
         mergeChecks()
+        for (const [name, items] of groups) {
+            if (groupComplete(items) && !formerlyComplete.has(name)) expanded.delete(name)
+        }
         render()
     }
 }
