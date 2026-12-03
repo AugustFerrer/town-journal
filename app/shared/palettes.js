@@ -10,5 +10,6 @@ const palettes = [
     { name: "Mint", colors: ["#152922", "#203c32", "#e5fbef", "#a8e7cb", "#295648"] },
     { name: "Sky", colors: ["#1b2438", "#272f49", "#ebf1ff", "#b9d2fc", "#3b5078"] },
     { name: "Coral", colors: ["#331d25", "#442936", "#ffebef", "#ffadbb", "#6f3e4f"] },
-    { name: "Slate", colors: ["#20242b", "#2c3440", "#ebf0f6", "#ccd9eb", "#404b5d"] }
+    { name: "Slate", colors: ["#20242b", "#2c3440", "#ebf0f6", "#ccd9eb", "#404b5d"] },
+    { name: "Maple", colors: ["#2b2119", "#423023", "#fcf0df", "#f3b781", "#683d29"] }
 ]

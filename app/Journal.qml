@@ -22,8 +22,6 @@ Rectangle {
     readonly property color ink: colors ? colors[2] : theme.window_fg_color || "#f4e0ed"
     readonly property color accent: colors ? colors[3] : theme.accent_bg_color || "#debdd6"
     readonly property color coverTone: colors ? colors[4] : theme.accent_fg_color || "#51384d"
-    property alias motionControls: motionStrip
-    readonly property int stripSpace: 47
     readonly property var direction: Motion.directions.find(option => option.name === prefs.motionDirection) || Motion.directions[0]
     readonly property int speedIndex: Math.max(0, Motion.speeds.findIndex(option => option.name === prefs.motionSpeed))
     readonly property var motionSpeed: Motion.speeds[speedIndex]
@@ -67,13 +65,13 @@ Rectangle {
     }
     function moveTo(px, py) {
         prefs.savedX = Math.max(0, Math.min(parent.width - width, px))
-        prefs.savedY = Math.max(0, Math.min(parent.height - height - stripSpace, py))
+        prefs.savedY = Math.max(0, Math.min(parent.height - height, py))
     }
     Timer { interval: 30000; running: true; repeat: true; onTriggered: card.now = new Date() }
     width: Math.min(360, parent.width)
-    height: Math.max(0, Math.min(parent.height - stripSpace, Math.max(body.y + body.contentHeight + 29, palettePicker.visible ? palettePicker.y + palettePicker.height + 10 : 0), page !== "calendar" || monthOpen ? 525 : 430))
+    height: Math.max(0, Math.min(parent.height, Math.max(body.y + body.contentHeight + 29, palettePicker.visible ? palettePicker.y + palettePicker.height + 10 : 0), page !== "calendar" || monthOpen ? 525 : 430))
     x: Math.max(0, Math.min(parent.width - width, prefs.savedX < 0 ? parent.width - width - 24 : prefs.savedX))
-    y: Math.max(0, Math.min(parent.height - height - stripSpace, prefs.savedY))
+    y: Math.max(0, Math.min(parent.height - height, prefs.savedY))
     color: paper; radius: 20; border.color: Qt.alpha(accent, 0.44)
     component Chip: Button {
         id: chip
@@ -96,7 +94,7 @@ Rectangle {
             Canvas {
                 id: pattern
                 readonly property int tileWidth: 780
-                readonly property real tileHeight: tileWidth * 9 / 16
+                readonly property int tileHeight: 439
                 readonly property url mask: Qt.resolvedUrl("assets/nook-mask.png")
                 property real offsetX: 0
                 property real offsetY: 0
@@ -112,19 +110,30 @@ Rectangle {
                 onPaint: {
                     if (!isImageLoaded(mask)) return
                     const context = getContext("2d")
+                    context.reset()
                     context.clearRect(0, 0, width, height)
-                    context.globalCompositeOperation = "source-over"
+                    // Keep the mask alpha and replace only RGB on palette changes.
+                    // Each frame moves the finished tiles without repainting them.
+                    context.drawImage(mask, 0, 0, tileWidth, tileHeight)
+                    const tilePixels = context.getImageData(0, 0, tileWidth, tileHeight)
+                    const pixels = tilePixels.data
+                    const red = Math.round(tint.r * 255)
+                    const green = Math.round(tint.g * 255)
+                    const blue = Math.round(tint.b * 255)
+                    for (let channel = 0; channel < pixels.length; channel += 4) {
+                        pixels[channel] = red
+                        pixels[channel + 1] = green
+                        pixels[channel + 2] = blue
+                    }
                     for (let row = 0; row < height; row += tileHeight)
                         for (let column = 0; column < width; column += tileWidth)
-                            context.drawImage(mask, column, row, tileWidth, tileHeight)
-                    context.globalCompositeOperation = "source-in"
-                    context.fillStyle = tint
-                    context.fillRect(0, 0, width, height)
+                            context.putImageData(tilePixels, column, row)
                 }
                 FrameAnimation {
                     running: card.motionSpeed.pixelsPerSecond > 0
                     onTriggered: {
-                        const distance = Math.min(frameTime, 0.1) * card.motionSpeed.pixelsPerSecond
+                        const axisCount = Math.hypot(card.direction.x, card.direction.y)
+                        const distance = Math.min(frameTime, 0.1) * card.motionSpeed.pixelsPerSecond / axisCount
                         pattern.offsetX = (pattern.offsetX - card.direction.x * distance + pattern.tileWidth) % pattern.tileWidth
                         pattern.offsetY = (pattern.offsetY - card.direction.y * distance + pattern.tileHeight) % pattern.tileHeight
                     }
@@ -403,43 +412,6 @@ Rectangle {
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-    Rectangle {
-        id: motionStrip
-        x: 0; y: card.height + 6
-        width: card.width; height: 39
-        color: card.paper; radius: 13; border.color: Qt.alpha(card.accent, 0.38)
-        Row {
-            anchors.centerIn: parent
-            spacing: 4
-            Text {
-                height: 30; verticalAlignment: Text.AlignVCenter
-                text: "Wallpaper"
-                color: card.ink; font { family: card.bodyFont; pixelSize: 13 }
-            }
-            Repeater {
-                model: Motion.directions
-                Chip {
-                    required property var modelData
-                    text: modelData.symbol
-                    Accessible.name: "Wallpaper " + modelData.name.toLowerCase()
-                    selectedStyle: card.direction.name === modelData.name
-                    onClicked: {
-                        prefs.motionDirection = modelData.name
-                        prefs.sync()
-                    }
-                }
-            }
-            Chip {
-                text: "Speed: " + card.motionSpeed.name
-                ToolTip.visible: hovered
-                ToolTip.text: "Cycle wallpaper speed"
-                onClicked: {
-                    prefs.motionSpeed = Motion.speeds[(card.speedIndex + 1) % Motion.speeds.length].name
-                    prefs.sync()
                 }
             }
         }

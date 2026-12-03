@@ -20,8 +20,6 @@ quickshell -p ./app/shell.qml
 
 The widget reads the US GameCube save from Nookery’s default Card A folder. Backup keeps the three newest copies in `~/Documents/Stuff/Backups/Nookery/Isamelia Journal`. Create the parent `Nookery` backup folder first.
 
-The **Wallpaper** controls below the card save your preferred direction and speed.
-
 ## Files
 
 - `app/` desktop widget and save reader
@@ -36,4 +34,4 @@ The **Wallpaper** controls below the card save your preferred direction and spee
 python3 -m http.server 18742 --bind 127.0.0.1
 ```
 
-Open [the local preview](http://127.0.0.1:18742/preview/) to try fonts, colors, and wallpaper motion.
+Open [the local preview](http://127.0.0.1:18742/preview/) to try colors and wallpaper motion. Motion controls are for the browser preview.

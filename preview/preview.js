@@ -125,20 +125,6 @@ refreshCard()
 setInterval(refreshCard,15000)
 
 const journal = document.querySelector("main")
-for (const [id, property, storageKey] of [
-    ["font-preview", "--title-font", "journalPreviewFont"],
-    ["body-font-preview", "--body-font", "journalPreviewBodyFont"]
-]) {
-    const picker = document.getElementById(id)
-    picker.value = sessionStorage.getItem(storageKey) || (id === "font-preview" ? "Bree Serif" : "Cantarell")
-    const apply = () => {
-        journal.style.setProperty(property, picker.value)
-        sessionStorage.setItem(storageKey, picker.value)
-    }
-    picker.addEventListener("change", apply)
-    apply()
-}
-
 const paletteToggle = document.querySelector("#palette-toggle")
 const palettePicker = document.querySelector("#palette-picker")
 const paletteVariables = ["--paper", "--inset", "--ink", "--accent", "--cover"]
@@ -200,8 +186,10 @@ function applyMotion() {
     const speed = speeds.find(option => option.name === speedPicker.value)
     const { name, x, y } = motionDirection
     journal.style.setProperty("--drift-x", x * 780 + "px")
-    journal.style.setProperty("--drift-y", y * 438.75 + "px")
-    journal.style.setProperty("--drift-duration", (x ? 780 : 438.75) / (speed.pixelsPerSecond || 1) + "s")
+    journal.style.setProperty("--drift-y", y * 439 + "px")
+    const axisSpeed = (speed.pixelsPerSecond || 1) / Math.hypot(x, y)
+    journal.style.setProperty("--drift-duration-x", 780 / axisSpeed + "s")
+    journal.style.setProperty("--drift-duration-y", 439 / axisSpeed + "s")
     journal.style.setProperty("--drift-state", speed.pixelsPerSecond ? "running" : "paused")
     for (const choice of motionButtons.children) {
         const selected = choice.dataset.direction === name

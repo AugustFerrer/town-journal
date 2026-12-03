@@ -10,10 +10,7 @@ PanelWindow {
     WlrLayershell.namespace: "isamelia-calendar"
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    mask: Region {
-        item: journal
-        Region { item: journal.motionControls; intersection: Intersection.Combine }
-    }
+    mask: Region { item: journal }
     FileView {
         id: themeFile
         path: StandardPaths.writableLocation(StandardPaths.ConfigLocation).toString().replace(/^file:\/\//, "") + "/gtk-4.0/dank-colors.css"
