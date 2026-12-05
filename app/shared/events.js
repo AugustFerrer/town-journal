@@ -40,7 +40,7 @@ function events(date) {
     if (month === 10 && weekday === 1 && week === 2) rows.push("Explorer’s Day • Collect a bottled ship from Tortimer.")
     if (month === 11 && weekday === 2 && day >= 2 && day <= 8) rows.push("Mayor’s Day • Meet Tortimer at the wishing well.")
     if (month === 11 && weekday === 4 && week === 4) rows.push("Harvest Festival • Look for Franklin around town.")
-    if (month === 11 && weekday === 5 && week === 4) rows.push("Sale Day • Browse the grab bags at Nook’s.")
+    if (month === 11 && weekday === 5 && day >= 23 && day <= 29) rows.push("Sale Day • Browse the grab bags at Nook’s.")
     if (shifted(date, 1).getDate() === 1) rows.push("Raffle day • Bring this month’s tickets to Nook’s upgraded shop.")
     if (weekday === 6) rows.push("K.K. Slider · Train station, 8 PM–midnight")
     if (weekday === 0) rows.push("Joan · Turnips, 6 AM–noon")
@@ -56,6 +56,7 @@ function clockLabel(hour) {
 function dailyAgenda(date, state) {
     const rows = events(date).map(event => event.split(" • ")[0])
     const stamp = [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-")
+    if (date.getMonth() === 6 && date.getDate() === state.hometownDay) rows.push("Hometown Day · Wishing well, 10 AM–6 PM")
     const closed = state.saved === stamp && state.renovating
     if (closed) rows.unshift("Nook’s is closed for renovations")
 
@@ -75,4 +76,10 @@ function dailyAgenda(date, state) {
     if (weekday === 0 || weekday === 3) rows.push("Dump pickup tomorrow · 6 AM")
     if (!visiting && rows.length === 0) rows.push("Ask Copper at the police station about visitors")
     return rows
+}
+
+function savedGameDate(state) {
+    if (!state || !state.saved || !/^\d{4}-\d{2}-\d{2}$/.test(state.saved)) return null
+    const [year, month, day] = state.saved.split("-").map(Number)
+    return new Date(year, month - 1, day, 12)
 }

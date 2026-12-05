@@ -27,14 +27,30 @@ PanelWindow {
     }
     Process {
         id: cardReader
-        command: ["python3", Qt.resolvedUrl("card_a.py").toString().replace(/^file:\/\//, "")]
+        command: ["python3", Qt.resolvedUrl("card_a.py").toString().replace(/^file:\/\//, ""), "--watch"]
         running: true
-        stdout: StdioCollector { onStreamFinished: { if (text.trim()) journal.saveState = JSON.parse(text) } }
+        stdout: SplitParser { onRead: line => { if (line.trim()) journal.saveState = JSON.parse(line) } }
     }
-    Timer { interval: 15000; running: true; repeat: true; onTriggered: cardReader.running = true }
+    Process {
+        id: motionPreference
+        command: ["gsettings", "get", "org.gnome.desktop.interface", "enable-animations"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: journal.reducedMotion = text.trim() === "false"
+        }
+    }
+    Process {
+        id: motionPreferenceMonitor
+        command: ["gsettings", "monitor", "org.gnome.desktop.interface", "enable-animations"]
+        running: true
+        stdout: SplitParser {
+            onRead: line => journal.reducedMotion = /:\s*false/i.test(line)
+        }
+    }
+    Timer { interval: 1500; running: !cardReader.running; repeat: false; onTriggered: cardReader.running = true }
     Process {
         id: backup
-        command: cardReader.command.concat(["--backup"])
+        command: cardReader.command.slice(0, 2).concat(["--backup"])
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text.trim()) journal.backupStatus = JSON.parse(text).message

@@ -1,11 +1,14 @@
 """Read Nookery's US GCI. Only the small journal summary is published."""
+import ctypes
 import datetime as dt
 import fcntl
 import json
 import os
 from pathlib import Path
+import select
 import struct
 import tempfile
+import time
 import sys
 
 DATA = Path(__file__).resolve().parent / "shared"
@@ -63,10 +66,13 @@ def decode(raw):
     for start in (0x26040, 0x4c040):
         block = raw[start:start + 0x26000]
         if block[4:8] == b"GAFE" and sum(struct.unpack(">77824H", block)) % 65536 == 0:
-            copies.append(block)
+            try:
+                copies.append((rtc(block, 10), block))
+            except ValueError:
+                continue
     if not copies:
         raise ValueError("No valid town copy")
-    b = max(copies, key=lambda block: rtc(block, 10))
+    timestamp, b = max(copies, key=lambda copy: copy[0])
     flags = {}
     counts = {}
     for group, offset in [("Fossil donations", 0), ("Painting donations", 13),
@@ -110,7 +116,7 @@ def decode(raw):
     except ValueError:
         pass
     return dict(flags=flags, specialEvent=saved_special_event(b), characters=characters, roster=roster, loan=loan, prices=prices, residents=b[0x18], fossils=counts["Fossil donations"],
-                saved=rtc(b, 10).date().isoformat(), renovating=bool(shop & 32),
+                saved=timestamp.date().isoformat(), gameTime=timestamp.isoformat(), renovating=bool(shop & 32), hometownDay=b[0x2418a],
                 town=b[0x9120:0x9128].decode("ascii", "replace").strip())
 
 
@@ -145,18 +151,72 @@ if __name__ == "__main__" and sys.argv[1:] == ["--backup"]:
         print(json.dumps({"message": f"Saved {filename}"}))
     except (OSError, ValueError) as error:
         print(json.dumps({"message": f"Backup failed: {error.strerror if isinstance(error, OSError) else error}"}))
-elif __name__ == "__main__":
-    try:
-        state = decode(CARD.read_bytes())
-    except (OSError, ValueError):
-        state = {"error": "Card A unavailable"}
+def publish(state, cache=True):
     payload = json.dumps(state)
-    # The local preview reads this derived file. Never publish the GCI.
-    cache = Path.home()/".cache/isamelia-journal"
-    cache.mkdir(parents=True, exist_ok=True)
-    target = cache/"card.json"
-    if not target.exists() or target.read_text() != payload:
-        with tempfile.NamedTemporaryFile(mode="w", dir=cache, delete=False) as stream:
-            stream.write(payload)
-        os.replace(stream.name, target)
-    print(payload)
+    if cache:
+        directory = Path.home()/".cache/isamelia-journal"
+        directory.mkdir(parents=True, exist_ok=True)
+        target = directory/"card.json"
+        if not target.exists() or target.read_text() != payload:
+            with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as stream:
+                stream.write(payload)
+            os.replace(stream.name, target)
+    print(payload, flush=True)
+
+
+def signature(stat):
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def stable_read(path):
+    with path.open("rb") as stream:
+        before = signature(os.fstat(stream.fileno()))
+        raw = stream.read(467009)
+        after = signature(os.fstat(stream.fileno()))
+    if before != after or after != signature(path.stat()):
+        raise ValueError("Card A changed during the read")
+    return after, decode(raw)
+
+
+def watch(path, cache):
+    # Watch the directory so both writes and rename-over saves wake the reader.
+    libc = ctypes.CDLL(None)
+    fd = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+    folder = None
+    previous = None
+    try:
+        while True:
+            try:
+                folder_stat = path.parent.stat()
+                identity = folder_stat.st_dev, folder_stat.st_ino
+                if fd >= 0 and identity != folder:
+                    events = 0x0008 | 0x0080 | 0x0100 | 0x0200 | 0x0400 | 0x0800
+                    if libc.inotify_add_watch(fd, os.fsencode(path.parent), events) >= 0:
+                        folder = identity
+                if signature(path.stat()) != previous:
+                    result, state = stable_read(path)
+                    publish(state, cache)
+                    previous = result
+            except (OSError, ValueError):
+                # Retain the last published snapshot and retry even without another event.
+                pass
+            if fd >= 0:
+                if select.select([fd], [], [], 0.5)[0]:
+                    os.read(fd, 65536)
+            else:
+                time.sleep(0.5)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--watch"]:
+    fixture = len(sys.argv) == 3
+    watch(Path(sys.argv[2]) if fixture else CARD, cache=not fixture)
+elif __name__ == "__main__" and not sys.argv[1:]:
+    try:
+        _, state = stable_read(CARD)
+    except (OSError, ValueError):
+        print(json.dumps({"error": "Card A unavailable"}))
+    else:
+        publish(state)

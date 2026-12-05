@@ -202,3 +202,11 @@ const groups = [
     ]]
 ]
 const established = ["tools", "identify", "fruit", "room"]
+
+const hiddenGroups = ["Build reliable income", "Early shop and storage", "Grow the town", "Finish the house", "Optional · linked play"]
+const visibleGroups = groups.filter(group => !hiddenGroups.includes(group[0]))
+const visibleGoalIds = visibleGroups.reduce((ids, group) => ids.concat(group[1].map(row => row[0])), [])
+
+function visibleCompletion(manual, flags) {
+    return visibleGoalIds.filter(id => id in flags ? flags[id] : manual.includes(id))
+}

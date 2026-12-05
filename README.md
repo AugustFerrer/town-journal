@@ -1,14 +1,14 @@
 # Town Journal
 
-A small Linux desktop widget for Animal Crossing on GameCube. It shows daily events and residents, tracks your progress, and can back up your save file.
+A small Linux desktop widget for Animal Crossing on GameCube. It shows daily reminders, seasonal activities, residents, and game progress.
 
 **Status:** Work in progress.
 
 ## Screenshots
 
-| Calendar | Color picker | Residents |
-| --- | --- | --- |
-| ![December calendar](docs/screenshots/calendar.png) | ![Color picker with theme swatches](docs/screenshots/colors.png) | ![Sample town residents](docs/screenshots/residents.png) |
+| Calendar | Color picker | Season | Residents |
+| --- | --- | --- | --- |
+| ![Sample town calendar](docs/screenshots/calendar.png) | ![Theme color picker](docs/screenshots/colors.png) | ![Summer guide and last chance list](docs/screenshots/season.png) | ![Sample town residents](docs/screenshots/residents.png) |
 
 ## Run it
 
@@ -18,14 +18,14 @@ Requires Quickshell and Python 3.
 quickshell -p ./app/shell.qml
 ```
 
-The widget reads the US GameCube save from Nookery’s default Card A folder. Backup keeps the three newest copies in `~/Documents/Stuff/Backups/Nookery/Isamelia Journal`. Create the parent `Nookery` backup folder first.
+The widget watches the US GameCube Card A save in Nookery’s default folder. The calendar uses the date from the last completed save. Backup keeps the three newest copies in `~/Documents/Stuff/Backups/Nookery/Isamelia Journal`. Create the `Nookery` parent folder first.
 
 ## Files
 
 - `app/` desktop widget and save reader
-- `preview/` browser preview
-- `app/shared/` themes, reminders, and game data
+- `app/shared/` themes, reminders, residents, and seasonal data
 - `app/assets/` fonts and cover pattern
+- `preview/` browser preview
 - `systemd/` optional user service
 
 ## Browser preview
@@ -34,4 +34,10 @@ The widget reads the US GameCube save from Nookery’s default Card A folder. Ba
 python3 -m http.server 18742 --bind 127.0.0.1
 ```
 
-Open [the local preview](http://127.0.0.1:18742/preview/) to try colors and wallpaper motion. Motion controls are for the browser preview.
+The preview can use the town summary written by the running widget:
+
+```sh
+ln -s "$HOME/.cache/isamelia-journal/card.json" card-preview.json
+```
+
+Open [the local preview](http://127.0.0.1:18742/preview/) to try the colors and wallpaper motion.
